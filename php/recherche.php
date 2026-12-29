@@ -233,16 +233,14 @@ function where1($var,$varname,$pr,$case_sensitive=false) {
  }
  return $ans;
 }
-function sanitize_REQUEST_all() { 
- $parmkeys = array_keys($_REQUEST);
- foreach($parmkeys as $key) {
-  $old = $_REQUEST[$key];
-  // remove all HTML tags from a string
-  // another could be FILTER_SANITIZE_URL
-  //$new = filter_var($old,FILTER_SANITIZE_STRING); //deprecated php 8.2
-  // $new = filter_var($old,FILTER_SANITIZE_URL); // dog cat not found
-  $new = filter_var($old,FILTER_UNSAFE_RAW);
-  $_REQUEST[$key] = $new;
+function sanitize_REQUEST_all() {
+ // Coerce request parameters to scalar strings; escaping happens at each sink
+ // (htmlspecialchars in fehler() for HTML, escaping/quoting in where1() for SQLite).
+ // Note: FILTER_UNSAFE_RAW previously used here after PHP 8.2 deprecated
+ // FILTER_SANITIZE_STRING was a complete no-op.
+ foreach (array_keys($_REQUEST) as $key) {
+  $val = $_REQUEST[$key];
+  $_REQUEST[$key] = is_string($val) ? $val : '';
  }
 }
 function selectfromdb($sql,$case_sensitive=false) {
@@ -253,7 +251,8 @@ function selectfromdb($sql,$case_sensitive=false) {
    $status=true;
   } catch (PDOException $e) {
    $file_db = null;
-   fehler("Cannot open " . $sqlitefile . "\n");
+   error_log("csl-santam recherche.php cannot open sqlite: " . $e->getMessage());
+   fehler("Database unavailable.");
   }
  $file_db->sqliteCreateFunction('regexp', '_sqliteRegexp', 2);
  $file_db->sqliteCreateFunction('regexp_cs', '_sqliteRegexpCS', 2);
@@ -268,7 +267,8 @@ function selectfromdb($sql,$case_sensitive=false) {
  try {
   $result = $file_db->query($sql);
  } catch (PDOException $e)  {
-  fehler("selectfromdb error: $e");
+  error_log("csl-santam recherche.php selectfromdb error: " . $e->getMessage());
+  fehler("Database query failed.");
  }
  $ansarr = array();
  foreach($result as $m) {
